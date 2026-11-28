@@ -9,6 +9,15 @@ import { CartDrawer } from "@/components/cart-drawer";
 export type StoreProduct = { id: string; slug: string; name: string; description: string; kind: string; price: number; discount_percent: number; stock_quantity: number; images: string[]; is_featured: boolean };
 export type StoreCategory = { id: string; slug: string; name: string; image_url: string | null; sort_order: number };
 const money = (value: number) => `₹${value.toLocaleString("en-IN")}`;
+const collectionPhotos: Record<string, string> = {
+  rings: "https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=1000&q=82",
+  necklaces: "https://images.unsplash.com/photo-1708220040954-a89dd8317a9e?auto=format&fit=crop&w=1000&q=82",
+  earrings: "https://images.unsplash.com/photo-1689775701503-9e31125f0183?auto=format&fit=crop&w=1000&q=82",
+  bracelets: "https://images.unsplash.com/photo-1708220040856-131e4f86a1aa?auto=format&fit=crop&w=1000&q=82",
+  anklets: "https://images.unsplash.com/photo-1708220040856-131e4f86a1aa?auto=format&fit=crop&w=1000&q=82",
+  pendants: "https://images.unsplash.com/photo-1708220040954-a89dd8317a9e?auto=format&fit=crop&w=1000&q=82",
+};
+const photoFor = (kind: string) => collectionPhotos[kind.toLowerCase()] ?? collectionPhotos.rings;
 
 export function Storefront({ products, categories, heroImage, heroHeadline, heroSubheadline, aboutText, signedIn, demoMode = false }: { products: StoreProduct[]; categories: StoreCategory[]; heroImage?: string | null; heroHeadline?: string | null; heroSubheadline?: string | null; aboutText?: string | null; signedIn: boolean; demoMode?: boolean }) {
   const [query, setQuery] = useState("");
@@ -84,7 +93,7 @@ export function Storefront({ products, categories, heroImage, heroHeadline, hero
           </div>
           <div className="category-grid">
             {categories.map((category, index) => <Link href={`/categories/${category.slug}`} className="category-card" key={category.id} onClick={() => setActiveCategory(category.name)}>
-              <div className="category-image" style={category.image_url ? { backgroundImage: `url('${category.image_url}')` } : undefined}><span>0{index + 1}</span></div>
+              <div className="category-image" style={{ backgroundImage: `url('${category.image_url || photoFor(category.slug)}')` }}><span>0{index + 1}</span></div>
               <div className="category-label"><span>{category.name}</span><ArrowRight size={16} /></div>
             </Link>)}
           </div>
@@ -100,12 +109,14 @@ export function Storefront({ products, categories, heroImage, heroHeadline, hero
           </div>
           {visibleProducts.length ? <div className="product-grid">
             {visibleProducts.map((product) => <article className="product-card" key={product.id}>
-              <Link href={`/products/${product.slug}`} className="product-image" style={product.images?.[0] ? { backgroundImage: `url('${product.images[0]}')` } : undefined} aria-label={`View ${product.name}`}>
-                {product.is_featured && <span className="product-tag">FOREVERE FAVOURITE</span>}
-                <button className="wishlist-button" aria-label={`Save ${product.name}`} onClick={() => setNotice("Saved to your wishlist") }><Heart size={18} strokeWidth={1.5} /></button>
-                <button className="quick-add" onClick={(event) => { event.preventDefault(); event.stopPropagation(); void addToBag(product.id); }}>Add to bag <span>+</span></button>
-              </Link>
-              <div className="product-info"><div><p className="product-kind">{product.kind}</p><h3><Link href={`/products/${product.slug}`}>{product.name}</Link></h3></div><div className="product-price"><strong>{money(product.price * (1 - product.discount_percent / 100))}</strong>{product.discount_percent > 0 && <del>{money(product.price)}</del>}</div></div>
+              <div className="product-media">
+                <Link href={`/products/${product.slug}`} className="product-image" style={{ backgroundImage: `url('${product.images?.[0] || photoFor(product.kind)}')` }} aria-label={`View ${product.name}`}>
+                  {product.is_featured && <span className="product-tag">FOREVERE FAVOURITE</span>}
+                </Link>
+                <button className="wishlist-button" aria-label={`Save ${product.name}`} onClick={() => { setNotice("Saved to your wishlist"); window.setTimeout(() => setNotice(""), 2600); }}><Heart size={18} strokeWidth={1.5} /></button>
+                <button className="quick-add" onClick={() => void addToBag(product.id)}>Add to bag <span aria-hidden="true">+</span></button>
+              </div>
+              <div className="product-info"><div className="product-copy"><p className="product-kind">{product.kind}</p><h3><Link href={`/products/${product.slug}`}>{product.name}</Link></h3></div><div className="product-price"><strong>{money(product.price * (1 - product.discount_percent / 100))}</strong>{product.discount_percent > 0 && <del>{money(product.price)}</del>}</div></div>
             </article>)}
           </div> : <p className="empty-products">No pieces found. Try another search.</p>}
           <div className="center-link"><a className="button button-outline" href="#collections">View all jewellery <ArrowRight size={15} /></a></div>
@@ -116,7 +127,7 @@ export function Storefront({ products, categories, heroImage, heroHeadline, hero
           <div className="story-copy"><p className="eyebrow">A LITTLE ABOUT US</p><h2>Jewellery for the <em>feeling of forever.</em></h2><p>{aboutText || "Some things are too lovely to save for later. We make considered, feel-good pieces that turn the everyday into something worth remembering."}</p><a href="/about" className="text-link">Our story, in a nutshell <ArrowRight size={15} /></a><span className="story-star">✳</span></div>
         </section>
 
-        <section className="promise-strip"><div><span>✳</span><p>Thoughtfully made</p></div><div><span>♡</span><p>Made for gifting</p></div><div><span>↺</span><p>Easy 15-day returns</p></div><div><span>✧</span><p>Shipping on us over ₹2,500</p></div></section>
+        <section className="promise-strip"><div><span>✳</span><p>Thoughtfully made</p></div><div><span>♡</span><p>Made for gifting</p></div><div><span>↺</span><p>Easy 7-day returns</p></div><div><span>✧</span><p>Shipping on us over ₹2,500</p></div></section>
       </main>
 
       <footer className="site-footer">
