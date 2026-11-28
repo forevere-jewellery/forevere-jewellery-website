@@ -1,0 +1,12 @@
+"use client";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import type { Product } from "@/types/database";
+type ProductRow = Product & { categories?: { name: string } | null };
+const money = (amount: number) => `₹${Number(amount).toLocaleString("en-IN")}`;
+export function CatalogGrid({ products, title, description }: { products: ProductRow[]; title: string; description?: string }) {
+  const [sort, setSort] = useState("newest");
+  const [query, setQuery] = useState("");
+  const visible = useMemo(() => products.filter((product) => product.name.toLowerCase().includes(query.toLowerCase())).toSorted((a, b) => sort === "price-low" ? a.price - b.price : sort === "price-high" ? b.price - a.price : sort === "popular" ? Number(b.is_featured) - Number(a.is_featured) : b.created_at.localeCompare(a.created_at)), [products, query, sort]);
+  return <main className="catalog-page"><div className="catalog-breadcrumb"><Link href="/">Home</Link><span>/</span><span>{title}</span></div><div className="catalog-title"><p className="eyebrow">FIND YOUR FOREVERE</p><h1>{title}</h1><p>{description || "Thoughtful pieces, made to be kept."}</p></div><div className="catalog-controls"><label className="catalog-search">Search this collection<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Try a name or style" /></label><label className="catalog-sort">Sort by<select value={sort} onChange={(e) => setSort(e.target.value)}><option value="newest">Newest</option><option value="popular">Popularity</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label></div><p className="catalog-count">{visible.length} {visible.length === 1 ? "piece" : "pieces"}</p>{visible.length ? <div className="catalog-grid">{visible.map((product) => <Link href={`/products/${product.slug}`} className="catalog-card" key={product.id}><div className="catalog-card-image" style={product.images?.[0] ? { backgroundImage: `url('${product.images[0]}')` } : undefined}><span>{product.is_featured ? "FOREVERE FAVOURITE" : product.categories?.name ?? "JEWELLERY"}</span></div><div className="catalog-card-details"><div><small>{product.categories?.name ?? "Jewellery"}</small><strong>{product.name}</strong></div><div><strong>{money(product.price * (1 - product.discount_percent / 100))}</strong>{product.discount_percent > 0 && <del>{money(product.price)}</del>}</div></div></Link>)}</div> : <div className="catalog-empty">No pieces here just yet. Try another search.</div>}</main>;
+}

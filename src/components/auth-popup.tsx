@@ -1,0 +1,47 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { X } from "lucide-react";
+
+export function AuthPopup({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [terms, setTerms] = useState(false);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!open) return null;
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setMessage("");
+    if (mode === "signup" && (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password))) return setMessage("Use 8+ characters with upper and lowercase letters, a number and a symbol.");
+    if (mode === "signup" && password !== confirm) return setMessage("Those passwords don’t match yet.");
+    if (mode === "signup" && !terms) return setMessage("Please agree to the terms and privacy policy to continue.");
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/auth/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(mode === "signup" ? { email, password, fullName: name } : { email, password }) });
+      const result = await response.json();
+      if (!response.ok) setMessage(result.message ?? "Please try again in a moment.");
+      else if (mode === "signup") setMessage("Check your inbox for a verification link. You can sign in once your email is confirmed.");
+      else window.location.reload();
+    } catch { setMessage("We couldn’t reach the account service. Please try again shortly."); }
+    finally { setBusy(false); }
+  }
+
+  async function google() {
+    if (mode === "signup" && !terms) return setMessage("Please agree to the terms and privacy policy to continue.");
+    setBusy(true);
+    try {
+      const response = await fetch("/api/auth/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ next: "/" }) });
+      const result = await response.json();
+      if (response.ok && result.url) window.location.assign(result.url);
+      else setMessage(result.message ?? "Google sign in is not available yet.");
+    } catch { setMessage("Google sign in is not available yet."); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="auth-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="auth-popup" role="dialog" aria-modal="true" aria-labelledby="popup-title"><button className="popup-close" onClick={onClose} aria-label="Close sign in"><X size={18} /></button><div className="popup-art"><span className="auth-brand">forevere✳<small>JEWELLERY</small></span><p>Little treasures.<br /><em>Lasting stories.</em></p></div><div className="popup-form"><p className="eyebrow">WELCOME TO FOREVERE</p><div className="auth-tabs"><button className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setMessage(""); }}>Sign in</button><button className={mode === "signup" ? "active" : ""} onClick={() => { setMode("signup"); setMessage(""); }}>Create account</button></div><h2 id="popup-title">{mode === "login" ? "Lovely to see you." : "A little more you."}</h2><form className="auth-form" onSubmit={submit}>{mode === "signup" && <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} placeholder="How should we call you?" /></label>}<label>Email address<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={254} placeholder="you@example.com" /></label><label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required maxLength={72} placeholder="Enter your password" autoComplete={mode === "login" ? "current-password" : "new-password"} /></label>{mode === "signup" && <><label>Confirm password<input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required maxLength={72} autoComplete="new-password" placeholder="Enter it once more" /></label><label className="terms-check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span>I agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span></label></>}{mode === "login" && <Link href="/login" className="popup-forgot">Forgot password or prefer phone OTP?</Link>}{message && <p className="auth-message" role="status">{message}</p>}<button className="button button-dark auth-submit" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create my account"}</button></form><div className="auth-divider"><span>OR</span></div><button className="google-button" onClick={google} disabled={busy}><span className="google-g">G</span> Continue with Google</button></div></section></div>;
+}
