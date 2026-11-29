@@ -20,6 +20,11 @@ export async function POST(request: Request) {
     await audit(admin, "login_rate_limited", null, parsed.data.email);
     return rateLimit;
   }
+  const configuredAdminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  if (!configuredAdminEmail || parsed.data.email.toLowerCase() !== configuredAdminEmail) {
+    await audit(admin, "login_denied_unapproved_email", null, parsed.data.email);
+    return NextResponse.json({ message: "Email or password is incorrect." }, { status: 401 });
+  }
   const supabase = await createClient();
   if (!supabase) return NextResponse.json({ message: "Admin sign in is not configured yet." }, { status: 503 });
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
