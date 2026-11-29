@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { consumeRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, clearRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { emailSchema, isSameOriginRequest } from "@/lib/security";
 
 async function audit(admin: ReturnType<typeof createAdminClient>, action: string, adminId: string | null, email: string) {
@@ -15,9 +15,10 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ message: "Admin sign in failed." }, { status: 400 });
   let admin: ReturnType<typeof createAdminClient>;
   try { admin = createAdminClient(); } catch { return NextResponse.json({ message: "Admin sign in is not configured yet." }, { status: 503 }); }
-  if (!await consumeRateLimit(request, "admin-login", parsed.data.email, 5, 900, 1800)) {
+  const rateLimit = rateLimitResponse(await checkRateLimit(request, "admin-login", parsed.data.email, 5, 900, 600), "Too many attempts. Please wait before trying again.");
+  if (rateLimit) {
     await audit(admin, "login_rate_limited", null, parsed.data.email);
-    return NextResponse.json({ message: "Too many attempts. Please wait before trying again." }, { status: 429 });
+    return rateLimit;
   }
   const supabase = await createClient();
   if (!supabase) return NextResponse.json({ message: "Admin sign in is not configured yet." }, { status: 503 });
@@ -33,5 +34,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Access denied." }, { status: 403 });
   }
   await audit(admin, "login_success", data.user.id, parsed.data.email);
+  await clearRateLimit(request, "admin-login", parsed.data.email);
   return NextResponse.json({ message: "Signed in.", next: "/admin" });
 }

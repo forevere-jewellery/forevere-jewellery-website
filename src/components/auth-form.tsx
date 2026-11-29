@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, Sparkles } from "lucide-react";
 import { isCommonPassword } from "@/lib/password-policy";
+import { useAuthCooldown } from "@/lib/use-auth-cooldown";
 
 type Mode = "login" | "signup" | "admin" | "forgot" | "reset";
 const rules = [
@@ -28,7 +29,18 @@ export function AuthForm({ initialMode }: { initialMode: Mode }) {
   const [phone, setPhone] = useState("");
   const [phoneCode, setPhoneCode] = useState("");
   const [phoneCodeSent, setPhoneCodeSent] = useState(false);
+  const cooldown = useAuthCooldown();
   const admin = mode === "admin";
+  const activeAction = phoneMode ? (phoneCodeSent ? "phone-verify" : "phone-start") : mode === "signup" ? "signup" : mode === "admin" ? "admin-login" : mode === "forgot" ? "forgot-password" : mode === "reset" ? "reset-password" : "login";
+  const retrySeconds = cooldown.remainingFor(activeAction);
+
+  function showResponseMessage(result: { message?: string; retryAfterSeconds?: number }, response: Response, action: string, fallback: string) {
+    setMessage(result.message ?? fallback);
+    if (response.status === 429) {
+      const retryAfter = Number(result.retryAfterSeconds ?? response.headers.get("Retry-After") ?? 60);
+      if (Number.isFinite(retryAfter)) cooldown.start(action, retryAfter);
+    }
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,7 +55,7 @@ export function AuthForm({ initialMode }: { initialMode: Mode }) {
       const body = mode === "signup" ? { email, password, fullName: name } : mode === "reset" ? { password, confirmation } : mode === "forgot" ? { email } : { email, password, next };
       const response = await fetch(`/api/auth/${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = await response.json();
-      if (!response.ok) setMessage(result.message ?? "Please try again in a moment.");
+      if (!response.ok) showResponseMessage(result, response, route, "Please try again in a moment.");
       else if (mode === "signup") { setVerify(true); setMessage(result.message); }
       else if (mode === "forgot") setMessage(result.message);
       else if (mode === "reset") { setMode("login"); setMessage("Your password has been updated. You can sign in now."); }
@@ -52,23 +64,13 @@ export function AuthForm({ initialMode }: { initialMode: Mode }) {
     finally { setBusy(false); }
   }
 
-  async function google() {
-    setBusy(true); setMessage("");
-    try {
-      const next = new URLSearchParams(window.location.search).get("next") ?? "/";
-      const response = await fetch("/api/auth/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ next }) });
-      const result = await response.json();
-      if (response.ok && result.url) window.location.assign(result.url);
-      else setMessage(result.message ?? "Google sign in is not available yet.");
-    } catch { setMessage("Google sign in is not available yet."); }
-    finally { setBusy(false); }
-  }
-
   async function resend() {
     setBusy(true);
     try {
       const response = await fetch("/api/auth/resend-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
-      const result = await response.json(); setMessage(result.message ?? "If an account can be verified, a new link will arrive shortly.");
+      const result = await response.json();
+      if (!response.ok) showResponseMessage(result, response, "resend-verification", "Please try again in a moment.");
+      else setMessage(result.message ?? "If an account can be verified, a new link will arrive shortly.");
     } catch { setMessage("Please try again in a moment."); }
     finally { setBusy(false); }
   }
@@ -79,7 +81,7 @@ export function AuthForm({ initialMode }: { initialMode: Mode }) {
       const route = phoneCodeSent ? "verify" : "start";
       const response = await fetch(`/api/auth/phone/${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(phoneCodeSent ? { phone, token: phoneCode } : { phone }) });
       const result = await response.json();
-      if (!response.ok) setMessage(result.message ?? "Phone sign in is temporarily unavailable.");
+      if (!response.ok) showResponseMessage(result, response, `phone-${route}`, "Phone sign in is temporarily unavailable.");
       else if (phoneCodeSent) window.location.assign(result.next ?? "/");
       else { setPhoneCodeSent(true); setMessage(result.message); }
     } catch { setMessage("Phone sign in is temporarily unavailable."); }
@@ -96,11 +98,11 @@ export function AuthForm({ initialMode }: { initialMode: Mode }) {
       <div className="auth-panel">
         <div className="auth-tabs">{!admin && mode !== "forgot" && mode !== "reset" && <><button className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setMessage(""); }}>Sign in</button><button className={mode === "signup" ? "active" : ""} onClick={() => { setMode("signup"); setMessage(""); }}>Create account</button></>}{admin && <span className="admin-label">ADMIN PORTAL</span>}</div>
         <div className="auth-heading"><p className="eyebrow">{admin ? "FOREVERE · ADMIN" : "WELCOME TO FOREVERE"}</p><h1>{phoneMode ? "A code for you." : heading}</h1><p>{phoneMode ? "We’ll text a one-time code to your phone." : intro}</p></div>
-        {verify ? <div className="verification-box"><div className="verification-icon">✉</div><h2>One last little step.</h2><p>Check your inbox for a verification link. You’ll be able to sign in once your email is confirmed.</p><button className="button button-outline" onClick={resend} disabled={busy}>{busy ? "Sending…" : "Resend verification email"}</button><button className="text-link auth-small-link" onClick={() => { setVerify(false); setMode("login"); }}>Back to sign in</button></div> : phoneMode ? <form className="auth-form" onSubmit={phoneSubmit}>
+        {verify ? <div className="verification-box"><div className="verification-icon">✉</div><h2>One last little step.</h2><p>Check your inbox for a verification link. You’ll be able to sign in once your email is confirmed.</p>{message && <p className="auth-message" role="status">{message}{cooldown.remainingFor("resend-verification") > 0 && <> Try again in {cooldown.format(cooldown.remainingFor("resend-verification"))}.</>}</p>}<button className="button button-outline" onClick={resend} disabled={busy || cooldown.remainingFor("resend-verification") > 0}>{busy ? "Sending…" : cooldown.remainingFor("resend-verification") > 0 ? `Wait ${cooldown.format(cooldown.remainingFor("resend-verification"))}` : "Resend verification email"}</button><button className="text-link auth-small-link" onClick={() => { setVerify(false); setMode("login"); }}>Back to sign in</button></div> : phoneMode ? <form className="auth-form" onSubmit={phoneSubmit}>
           <label>Phone number<input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" required pattern="\+[1-9][0-9]{7,14}" placeholder="+91 98765 43210" disabled={phoneCodeSent} /></label>
           {phoneCodeSent && <label>One-time code<input inputMode="numeric" autoComplete="one-time-code" value={phoneCode} onChange={(e) => setPhoneCode(e.target.value)} required pattern="[0-9]{4,10}" placeholder="Enter the code we sent" /></label>}
-          {message && <p className="auth-message" role="status">{message}</p>}
-          <button className="button button-dark auth-submit" disabled={busy}>{busy ? "Please wait…" : phoneCodeSent ? "Verify and continue" : "Send one-time code"}<ArrowRight size={15} /></button>
+          {message && <p className="auth-message" role="status">{message}{retrySeconds > 0 && <> Try again in {cooldown.format(retrySeconds)}.</>}</p>}
+          <button className="button button-dark auth-submit" disabled={busy || retrySeconds > 0}>{busy ? "Please wait…" : retrySeconds > 0 ? `Wait ${cooldown.format(retrySeconds)}` : phoneCodeSent ? "Verify and continue" : "Send one-time code"}<ArrowRight size={15} /></button>
           {phoneCodeSent && <button type="button" className="auth-inline" onClick={() => { setPhoneCodeSent(false); setPhoneCode(""); setMessage("Enter your number to request another code."); }} disabled={busy}>Send a new code</button>}
           <button type="button" className="text-link auth-small-link" onClick={() => { setPhoneMode(false); setPhoneCodeSent(false); setMessage(""); }}>Back to email sign in</button>
         </form> : <form className="auth-form" onSubmit={submit} autoComplete={admin ? "off" : undefined}>
@@ -110,11 +112,10 @@ export function AuthForm({ initialMode }: { initialMode: Mode }) {
           {mode === "signup" && <><div className="password-rules">{rules.map((rule) => <span className={rule.test(password) ? "met" : ""} key={rule.text}><i />{rule.text}</span>)}</div><label className="terms-check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span></label><label>Confirm password<input type={showPassword ? "text" : "password"} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required maxLength={72} placeholder="Enter it once more" /></label></>}
           {mode === "reset" && <label>Confirm new password<input type={showPassword ? "text" : "password"} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required maxLength={72} placeholder="Enter it once more" /></label>}
           {mode === "login" && <div className="auth-options"><button type="button" className="auth-inline" onClick={() => { setMode("forgot"); setMessage(""); }}>Forgot password?</button></div>}
-          {message && <p className="auth-message" role="status">{message}</p>}
-          <button className="button button-dark auth-submit" disabled={busy}>{busy ? <><span className="spinner" /> Please wait</> : <>{mode === "signup" ? "Create my account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Update password" : admin ? "Sign in to admin" : "Sign in"}<ArrowRight size={15} /></>}</button>
+          {message && <p className="auth-message" role="status">{message}{retrySeconds > 0 && <> Try again in {cooldown.format(retrySeconds)}.</>}</p>}
+          <button className="button button-dark auth-submit" disabled={busy || retrySeconds > 0}>{busy ? <><span className="spinner" /> Please wait</> : retrySeconds > 0 ? <>Wait {cooldown.format(retrySeconds)}</> : <>{mode === "signup" ? "Create my account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Update password" : admin ? "Sign in to admin" : "Sign in"}<ArrowRight size={15} /></>}</button>
         </form>}
-        {!admin && !phoneMode && mode === "login" && <><div className="auth-divider"><span>OR</span></div><button className="google-button" onClick={google} disabled={busy}><span className="google-g">G</span> Continue with Google</button><p className="phone-note">Prefer your phone? <button onClick={() => setPhoneMode(true)}>Continue with OTP</button></p></>}
-        {!admin && !phoneMode && mode === "signup" && <><div className="auth-divider"><span>OR</span></div><button className="google-button" onClick={google} disabled={busy}><span className="google-g">G</span> Continue with Google</button><p className="phone-note">Prefer your phone? <button onClick={() => setPhoneMode(true)}>Sign up with OTP</button></p></>}
+        {!admin && !phoneMode && (mode === "login" || mode === "signup") && <><div className="auth-divider"><span>OR</span></div><p className="google-note">Google sign-in isn’t currently available. Please sign in with your email and password.</p><p className="phone-note">Prefer your phone? <button onClick={() => setPhoneMode(true)}>Continue with OTP</button></p></>}
         {admin && <p className="admin-note">Store access is limited to authorized admin accounts. Customer and Google sign in are not enabled here.</p>}
         {!admin && mode === "forgot" && <button className="text-link auth-small-link" onClick={() => { setMode("login"); setMessage(""); }}>Back to sign in</button>}
       </div>

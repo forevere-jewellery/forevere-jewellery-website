@@ -1,8 +1,8 @@
 import { ContentPage } from "@/components/content-page";
 
 export default function ShippingPage() {
-  return <ContentPage title="Shipping & returns" intro="We want every piece to arrive safely and feel just right. These store-specific delivery and return details still need to be confirmed by the Forevere team." sections={[
-    { title: "Shipping", paragraphs: ["Delivery availability and timing depend on your location. Any delivery cost and estimate should be shown during checkout before an order is placed.", "For delivery questions, email foreverejewellery@gmail.com with your order number."] },
-    { title: "Returns and exchanges", paragraphs: ["The store owner has not yet provided a confirmed return, exchange, cancellation or damaged-item policy. Please email foreverejewellery@gmail.com before ordering if you need to check eligibility."] },
+  return <ContentPage title="Shipping & returns" intro="We want every piece to arrive safely and feel just right. Here is how delivery and returns work at Forevere Jewellery." sections={[
+    { title: "Shipping", paragraphs: ["Delivery is available to locations shown at checkout. The delivery estimate and any charge will be displayed before you place an order. We offer complimentary shipping on orders over ₹2,500 where the offer is shown at checkout.", "Please check your address and phone number before ordering. For a delay, delivery question or address correction, email foreverejewellery@gmail.com with your order number."] },
+    { title: "7-day returns", paragraphs: ["Contact us within 7 days of delivery to request a return or report an incorrect, damaged or defective item. For a change-of-mind return, the item should be unworn, unused and returned with its tags and original packaging. We will confirm eligibility and provide return instructions before you send it back.", "If your order arrived damaged or incorrect, include your order number and photos so we can help. Accepted returns and any refund or exchange will be handled under the policy confirmed for your order and applicable law. Email foreverejewellery@gmail.com to get started."] },
   ]} />;
 }
