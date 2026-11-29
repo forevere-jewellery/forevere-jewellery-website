@@ -1,25 +1,55 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 type OrderPoint = { total: number; created_at: string; payment_status: string; status: string };
 type ExpenseMap = Record<string, number>;
 const STORAGE_KEY = "forevere-admin-monthly-expenses-v1";
 const money = (value: number) => `₹${Math.round(value).toLocaleString("en-IN")}`;
+const expenseListeners = new Set<() => void>();
+
+function subscribeToExpenses(listener: () => void) {
+  expenseListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY || event.key === null) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    expenseListeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getExpenseSnapshot() {
+  try { return window.localStorage.getItem(STORAGE_KEY) ?? "{}"; }
+  catch { return null; }
+}
+
+function getServerExpenseSnapshot() {
+  return "{}";
+}
+
+function notifyExpenseListeners() {
+  expenseListeners.forEach((listener) => listener());
+}
 
 export function AdminFinanceChart({ orders }: { orders: OrderPoint[] }) {
   const thisYear = new Date().getFullYear();
   const [view, setView] = useState<"monthly" | "yearly">("monthly");
   const [year, setYear] = useState(thisYear);
-  const [expenses, setExpenses] = useState<ExpenseMap>({});
+  const expenseSnapshot = useSyncExternalStore(subscribeToExpenses, getExpenseSnapshot, getServerExpenseSnapshot);
+  const { expenses, readError } = useMemo(() => {
+    if (expenseSnapshot === null) return { expenses: {}, readError: true };
+    try {
+      const saved = JSON.parse(expenseSnapshot) as ExpenseMap;
+      return { expenses: saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {}, readError: false };
+    } catch {
+      return { expenses: {}, readError: true };
+    }
+  }, [expenseSnapshot]);
   const [month, setMonth] = useState(`${thisYear}-${String(new Date().getMonth() + 1).padStart(2, "0")}`);
   const [amount, setAmount] = useState("");
   const [notice, setNotice] = useState("");
-
-  useEffect(() => {
-    try { const saved = window.localStorage.getItem(STORAGE_KEY); if (saved) setExpenses(JSON.parse(saved) as ExpenseMap); }
-    catch { setNotice("Saved expenses could not be read in this browser."); }
-  }, []);
 
   const data = useMemo(() => {
     const entries = view === "monthly"
@@ -48,7 +78,7 @@ export function AdminFinanceChart({ orders }: { orders: OrderPoint[] }) {
     const value = Number(amount);
     if (!Number.isFinite(value) || value < 0 || !/^\d{4}-\d{2}$/.test(month)) return setNotice("Enter a valid month and non-negative expense.");
     const next = { ...expenses, [month]: value };
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); setExpenses(next); setNotice("Expense saved in this browser."); setAmount(""); }
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); notifyExpenseListeners(); setNotice("Expense saved in this browser."); setAmount(""); }
     catch { setNotice("Expense could not be saved in this browser."); }
   }
 
@@ -62,6 +92,6 @@ export function AdminFinanceChart({ orders }: { orders: OrderPoint[] }) {
       <line x1="36" x2="752" y1={zeroY} y2={zeroY} stroke="#a69b8a" strokeWidth="1" />
     </svg></div>
     <div className="finance-legend"><span><i className="revenue-key" />Revenue</span><span><i className="expense-key" />Expenses</span><span><i className="profit-key" />Profit</span></div>
-    <form className="finance-expense-form" onSubmit={saveExpense}><h3>Record monthly expenses</h3><p className="admin-page-intro">Saved on this browser for this local preview.</p><div className="finance-expense-fields"><label>Month<input type="month" required value={month} onChange={(event) => setMonth(event.target.value)} /></label><label>Expenses (₹)<input type="number" required min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={expenses[month] ? String(expenses[month]) : "0.00"} /></label><button className="button button-dark">Save expenses</button></div>{notice && <p className="auth-message" role="status">{notice}</p>}</form>
+    <form className="finance-expense-form" onSubmit={saveExpense}><h3>Record monthly expenses</h3><p className="admin-page-intro">Saved on this browser for this local preview.</p><div className="finance-expense-fields"><label>Month<input type="month" required value={month} onChange={(event) => setMonth(event.target.value)} /></label><label>Expenses (₹)<input type="number" required min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={expenses[month] ? String(expenses[month]) : "0.00"} /></label><button className="button button-dark">Save expenses</button></div>{(readError || notice) && <p className="auth-message" role="status">{readError ? "Saved expenses could not be read in this browser." : notice}</p>}</form>
   </section>;
 }
