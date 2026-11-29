@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { authRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
 import { emailSchema, isCommonPassword, isSameOriginRequest, strongPasswordSchema } from "@/lib/security";
+import { publicSiteOrigin } from "@/lib/public-site-url";
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ message: "Request could not be completed." }, { status: 403 });
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
   if (rateLimit) return rateLimit;
   const supabase = await createClient();
   if (!supabase) return NextResponse.json({ message: "Account service is not configured yet." }, { status: 503 });
-  const origin = new URL(request.url).origin;
+  const origin = publicSiteOrigin(request);
   const { error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { authRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
 import { emailSchema, isSameOriginRequest } from "@/lib/security";
+import { publicSiteOrigin } from "@/lib/public-site-url";
 
 const generic = "If an account matches that address, a reset link will arrive shortly.";
 export async function POST(request: Request) {
@@ -13,6 +14,6 @@ export async function POST(request: Request) {
   if (rateLimit) return rateLimit;
   const supabase = await createClient();
   if (!supabase) return NextResponse.json({ message: "Account service is not configured yet." }, { status: 503 });
-  await supabase.auth.resetPasswordForEmail(parsed.data.email, { redirectTo: `${new URL(request.url).origin}/auth/callback?next=%2Freset-password` });
+  await supabase.auth.resetPasswordForEmail(parsed.data.email, { redirectTo: `${publicSiteOrigin(request)}/auth/callback?next=%2Freset-password` });
   return NextResponse.json({ message: generic });
 }
