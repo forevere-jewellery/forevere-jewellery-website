@@ -7,9 +7,10 @@ export async function GET(request: NextRequest) {
   const next = safeNextPath(request.nextUrl.searchParams.get("next"), "/");
   const isPasswordRecovery = next.split("?", 1)[0] === "/reset-password";
   const supabase = await createClient();
-  if (!supabase || !code) return NextResponse.redirect(new URL("/login?error=verification", request.url));
+  const invalidDestination = new URL(isPasswordRecovery ? "/reset-password?link=invalid" : "/login?error=verification", request.url);
+  if (!supabase || !code) return NextResponse.redirect(invalidDestination);
   const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) return NextResponse.redirect(new URL("/login?error=verification", request.url));
+  if (error) return NextResponse.redirect(invalidDestination);
   const { data: { user } } = await supabase.auth.getUser();
   if (user) {
     const { data: profile } = await supabase.from("users").select("role").eq("id", user.id).maybeSingle();

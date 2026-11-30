@@ -10,13 +10,13 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ message: "Request could not be completed." }, { status: 403 });
   const parsed = z.object({ email: emailSchema, adminRecovery: z.boolean().optional() }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: generic });
-  const isConfiguredAdminRecovery = parsed.data.email === process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const rateLimit = authRateLimitResponse(await checkRateLimit(request, "password-reset", parsed.data.email, 4, 900, 300), "Too many attempts. Please wait before trying again.");
   if (rateLimit) return rateLimit;
   const supabase = await createClient();
   if (!supabase) return NextResponse.json({ message: "Account service is not configured yet." }, { status: 503 });
-  const callback = new URL("/auth/callback", publicSiteOrigin(request));
-  callback.searchParams.set("next", isConfiguredAdminRecovery ? "/reset-password?admin=1" : "/reset-password");
-  await supabase.auth.resetPasswordForEmail(parsed.data.email, { redirectTo: callback.toString() });
+  const callback = new URL("/auth/confirm", publicSiteOrigin(request));
+  callback.searchParams.set("next", "/reset-password");
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, { redirectTo: callback.toString() });
+  if (error) return NextResponse.json({ message: "We couldn’t send the reset link just now. Please try again later." }, { status: 502 });
   return NextResponse.json({ message: generic });
 }

@@ -16,6 +16,7 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ message: "Your reset link has expired. Request a new one." }, { status: 401 });
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return NextResponse.json({ message: "Your password could not be updated. Request a new reset link and try again." }, { status: 400 });
+  await supabase.auth.signOut();
   await clearRateLimit(request, "password-update", "session");
   return NextResponse.json({ message: "Password updated." });
 }

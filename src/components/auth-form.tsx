@@ -14,17 +14,17 @@ const rules = [
   { text: "Avoid common password phrases", test: (v: string) => !isCommonPassword(v) },
 ];
 
-export function AuthForm({ initialMode, phoneEnabled = false }: { initialMode: Mode; phoneEnabled?: boolean }) {
+export function AuthForm({ initialMode, phoneEnabled = false, initialMessage, resetEmail = "", resetIsAdmin = false }: { initialMode: Mode; phoneEnabled?: boolean; initialMessage?: string; resetEmail?: string; resetIsAdmin?: boolean }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(resetEmail);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [agree, setAgree] = useState(false);
-  const [adminRecovery, setAdminRecovery] = useState(initialMode === "admin");
+  const [adminRecovery, setAdminRecovery] = useState(initialMode === "admin" || (initialMode === "reset" && resetIsAdmin));
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialMessage ?? "");
   const [verify, setVerify] = useState(false);
   const [phoneMode, setPhoneMode] = useState(false);
   const [phone, setPhone] = useState("");
@@ -113,10 +113,10 @@ export function AuthForm({ initialMode, phoneEnabled = false }: { initialMode: M
           <button type="button" className="text-link auth-small-link" onClick={() => { setPhoneMode(false); setPhoneCodeSent(false); setMessage(""); }}>Back to email sign in</button>
         </form> : <form className="auth-form" onSubmit={submit} autoComplete={admin ? "off" : undefined}>
           {mode === "signup" && <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required maxLength={120} placeholder="How should we call you?" /></label>}
-          <label>Email address<input type="email" name={admin ? "admin-identifier" : "email"} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={admin ? "off" : "email"} autoCapitalize="none" spellCheck={false} required maxLength={254} placeholder="you@example.com" /></label>
+          {mode === "reset" ? <p className="auth-account-note">Resetting the password for <strong>{resetEmail}</strong>. This identity comes from your verified reset link.</p> : <label>Email address<input type="email" name={admin ? "admin-identifier" : "email"} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={admin ? "off" : "email"} autoCapitalize="none" spellCheck={false} required maxLength={254} placeholder="you@example.com" /></label>}
           {mode !== "forgot" && <label>{mode === "reset" ? "New password" : "Password"}<span className="password-wrap"><input type={showPassword ? "text" : "password"} name={admin ? "admin-secret" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={admin ? "new-password" : mode === "login" ? "current-password" : "new-password"} required maxLength={72} placeholder="Enter your password" /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>}
           {mode === "signup" && <><div className="password-rules">{rules.map((rule) => <span className={rule.test(password) ? "met" : ""} key={rule.text}><i />{rule.text}</span>)}</div><label className="terms-check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span></label><label>Confirm password<input type={showPassword ? "text" : "password"} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required maxLength={72} placeholder="Enter it once more" /></label></>}
-          {mode === "reset" && <label>Confirm new password<input type={showPassword ? "text" : "password"} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required maxLength={72} placeholder="Enter it once more" /></label>}
+          {mode === "reset" && <><div className="password-rules">{rules.map((rule) => <span className={rule.test(password) ? "met" : ""} key={rule.text}><i />{rule.text}</span>)}</div><label>Confirm new password<input type={showPassword ? "text" : "password"} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required maxLength={72} placeholder="Enter it once more" /></label></>}
           {(mode === "login" || admin) && <div className="auth-options"><button type="button" className="auth-inline" onClick={() => { setAdminRecovery(admin); setMode("forgot"); setMessage(""); }}>Forgot password?</button></div>}
           {message && <p className="auth-message" role="status">{message}{retrySeconds > 0 && <> Try again in {cooldown.format(retrySeconds)}.</>}</p>}
           <button className="button button-dark auth-submit" disabled={busy || retrySeconds > 0}>{busy ? <><span className="spinner" /> Please wait</> : retrySeconds > 0 ? <>Wait {cooldown.format(retrySeconds)}</> : <>{mode === "signup" ? "Create my account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Update password" : admin ? "Sign in to admin" : "Sign in"}<ArrowRight size={15} /></>}</button>
