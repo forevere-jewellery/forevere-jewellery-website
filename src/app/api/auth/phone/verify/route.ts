@@ -7,6 +7,7 @@ import { isSameOriginRequest } from "@/lib/security";
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ message: "Request could not be completed." }, { status: 403 });
+  if (process.env.PHONE_OTP_PROVIDER !== "supabase") return NextResponse.json({ message: "Phone sign in is currently unavailable." }, { status: 503 });
   const parsed = z.object({ phone: z.string().regex(/^\+[1-9]\d{7,14}$/), token: z.string().regex(/^\d{4,10}$/) }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "That code could not be verified." }, { status: 400 });
   const rateLimit = authRateLimitResponse(await checkRateLimit(request, "phone-otp-verify", parsed.data.phone, 5, 900, 300), "Too many attempts. Please request a new code later.");

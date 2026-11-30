@@ -14,10 +14,12 @@ export default async function CheckoutPage() {
     supabase.from("carts").select("id").eq("user_id", user.id).maybeSingle(),
     supabase.from("payment_methods").select("id,name,enabled,icon").eq("enabled", true).order("name"),
   ]);
+  const mockPaymentsEnabled = process.env.NODE_ENV !== "production" && process.env.PAYMENT_PROVIDER === "mock";
+  const paymentMethods = (methodResult.data ?? []).filter((method) => mockPaymentsEnabled || method.name === "Cash on Delivery");
   const { data: cartItems } = cartResult.data ? await supabase.from("cart_items").select("id,quantity,products(*)").eq("cart_id", cartResult.data.id) : { data: [] };
   const items = (cartItems ?? []).flatMap((item) => {
     const product = Array.isArray(item.products) ? item.products[0] : item.products;
     return product?.is_active ? [{ id: item.id, quantity: item.quantity, products: product as unknown as Product }] : [];
   });
-  return <SiteFrame signedIn><CheckoutForm addresses={(addressResult.data ?? []) as Address[]} items={items} methods={(methodResult.data ?? []) as PaymentMethod[]} /></SiteFrame>;
+  return <SiteFrame signedIn><CheckoutForm addresses={(addressResult.data ?? []) as Address[]} items={items} methods={paymentMethods as PaymentMethod[]} mockPaymentsEnabled={mockPaymentsEnabled} /></SiteFrame>;
 }

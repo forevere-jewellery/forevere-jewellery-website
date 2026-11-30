@@ -76,6 +76,7 @@ begin
   end if;
   v_discount := least(v_subtotal, v_discount);
   v_total := v_subtotal - v_discount;
+  if v_subtotal < 2500 then v_total := v_total + 100; end if;
   v_order_number := 'FJ-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10));
   insert into public.orders(order_number, idempotency_key, user_id, subtotal, discount_amount, coupon_code,
     shipping_address_id, shipping_address_snapshot, payment_method, total)
@@ -97,7 +98,7 @@ begin
     update public.coupons set times_used = times_used + 1 where id = v_coupon.id;
     update public.user_coupons set used_order_id = v_order_id where coupon_code = upper(trim(p_coupon_code)) and user_id = v_user_id;
   end if;
-  select floor(v_total * s.points_per_currency_unit)::integer into v_points from public.points_settings s where s.id;
+  select floor(greatest(v_subtotal - v_discount, 0) * s.points_per_currency_unit)::integer into v_points from public.points_settings s where s.id;
   if coalesce(v_points, 0) > 0 then
     update public.users set loyalty_points = loyalty_points + v_points where id = v_user_id;
     insert into public.points_ledger(user_id, points, reason, order_id) values (v_user_id, v_points, 'Order ' || v_order_number, v_order_id);

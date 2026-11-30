@@ -33,5 +33,6 @@ export async function GET(request: NextRequest) {
     } catch { couponMessage = "Coupon checking is temporarily unavailable."; }
   }
   const discount = Math.min(subtotal, spendDiscount + couponDiscount);
-  return NextResponse.json({ subtotal, spendDiscount, couponDiscount, total: Math.max(0, subtotal - discount), couponMessage, couponCode: couponDiscount ? couponCode : null });
+  const shippingAmount = subtotal < 2500 ? 100 : 0;
+  return NextResponse.json({ subtotal, spendDiscount, couponDiscount, shippingAmount, total: Math.max(0, subtotal - discount) + shippingAmount, couponMessage, couponCode: couponDiscount ? couponCode : null });
 }

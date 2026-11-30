@@ -22,6 +22,7 @@ export function AuthForm({ initialMode }: { initialMode: Mode }) {
   const [confirmation, setConfirmation] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [agree, setAgree] = useState(false);
+  const [adminRecovery, setAdminRecovery] = useState(initialMode === "admin");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [verify, setVerify] = useState(false);
@@ -52,13 +53,18 @@ export function AuthForm({ initialMode }: { initialMode: Mode }) {
     try {
       const route = mode === "signup" ? "signup" : mode === "admin" ? "admin-login" : mode === "forgot" ? "forgot-password" : mode === "reset" ? "reset-password" : "login";
       const next = new URLSearchParams(window.location.search).get("next") ?? "/";
-      const body = mode === "signup" ? { email, password, fullName: name } : mode === "reset" ? { password, confirmation } : mode === "forgot" ? { email } : { email, password, next };
+      const body = mode === "signup" ? { email, password, fullName: name } : mode === "reset" ? { password, confirmation } : mode === "forgot" ? { email, adminRecovery } : { email, password, next };
       const response = await fetch(`/api/auth/${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = await response.json();
       if (!response.ok) showResponseMessage(result, response, route, "Please try again in a moment.");
       else if (mode === "signup") { setVerify(true); setMessage(result.message); }
       else if (mode === "forgot") setMessage(result.message);
-      else if (mode === "reset") { setMode("login"); setMessage("Your password has been updated. You can sign in now."); }
+      else if (mode === "reset") {
+        setMode(adminRecovery ? "admin" : "login");
+        setPassword("");
+        setConfirmation("");
+        setMessage("Your password has been updated. You can sign in now.");
+      }
       else window.location.assign(result.next ?? "/");
     } catch { setMessage("We couldn’t reach the account service. Please try again shortly."); }
     finally { setBusy(false); }
@@ -111,7 +117,7 @@ export function AuthForm({ initialMode }: { initialMode: Mode }) {
           {mode !== "forgot" && <label>{mode === "reset" ? "New password" : "Password"}<span className="password-wrap"><input type={showPassword ? "text" : "password"} name={admin ? "admin-secret" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={admin ? "new-password" : mode === "login" ? "current-password" : "new-password"} required maxLength={72} placeholder="Enter your password" /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>}
           {mode === "signup" && <><div className="password-rules">{rules.map((rule) => <span className={rule.test(password) ? "met" : ""} key={rule.text}><i />{rule.text}</span>)}</div><label className="terms-check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</span></label><label>Confirm password<input type={showPassword ? "text" : "password"} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required maxLength={72} placeholder="Enter it once more" /></label></>}
           {mode === "reset" && <label>Confirm new password<input type={showPassword ? "text" : "password"} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} autoComplete="new-password" required maxLength={72} placeholder="Enter it once more" /></label>}
-          {mode === "login" && <div className="auth-options"><button type="button" className="auth-inline" onClick={() => { setMode("forgot"); setMessage(""); }}>Forgot password?</button></div>}
+          {(mode === "login" || admin) && <div className="auth-options"><button type="button" className="auth-inline" onClick={() => { setAdminRecovery(admin); setMode("forgot"); setMessage(""); }}>Forgot password?</button></div>}
           {message && <p className="auth-message" role="status">{message}{retrySeconds > 0 && <> Try again in {cooldown.format(retrySeconds)}.</>}</p>}
           <button className="button button-dark auth-submit" disabled={busy || retrySeconds > 0}>{busy ? <><span className="spinner" /> Please wait</> : retrySeconds > 0 ? <>Wait {cooldown.format(retrySeconds)}</> : <>{mode === "signup" ? "Create my account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Update password" : admin ? "Sign in to admin" : "Sign in"}<ArrowRight size={15} /></>}</button>
         </form>}
