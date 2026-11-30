@@ -14,7 +14,7 @@ const rules = [
   { text: "Avoid common password phrases", test: (v: string) => !isCommonPassword(v) },
 ];
 
-export function AuthForm({ initialMode }: { initialMode: Mode }) {
+export function AuthForm({ initialMode, phoneEnabled = false }: { initialMode: Mode; phoneEnabled?: boolean }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -121,7 +121,7 @@ export function AuthForm({ initialMode }: { initialMode: Mode }) {
           {message && <p className="auth-message" role="status">{message}{retrySeconds > 0 && <> Try again in {cooldown.format(retrySeconds)}.</>}</p>}
           <button className="button button-dark auth-submit" disabled={busy || retrySeconds > 0}>{busy ? <><span className="spinner" /> Please wait</> : retrySeconds > 0 ? <>Wait {cooldown.format(retrySeconds)}</> : <>{mode === "signup" ? "Create my account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Update password" : admin ? "Sign in to admin" : "Sign in"}<ArrowRight size={15} /></>}</button>
         </form>}
-        {!admin && !phoneMode && (mode === "login" || mode === "signup") && <><div className="auth-divider"><span>OR</span></div><p className="google-note">Google sign-in isn’t currently available. Please sign in with your email and password.</p><p className="phone-note">Prefer your phone? <button onClick={() => setPhoneMode(true)}>Continue with OTP</button></p></>}
+        {!admin && !phoneMode && (mode === "login" || mode === "signup") && <><div className="auth-divider"><span>OR</span></div><p className="google-note">Google sign-in isn’t currently available. Please sign in with your email and password.</p>{phoneEnabled && <p className="phone-note">Prefer your phone? <button type="button" onClick={() => setPhoneMode(true)}>Continue with OTP</button></p>}</>}
         {admin && <p className="admin-note">Store access is limited to authorized admin accounts. Customer and Google sign in are not enabled here.</p>}
         {!admin && mode === "forgot" && <button className="text-link auth-small-link" onClick={() => { setMode("login"); setMessage(""); }}>Back to sign in</button>}
       </div>
