@@ -8,8 +8,10 @@ Customers should sign in or create an account with Google only. Keep the separat
 - `/login`, `/signup`, and the storefront sign-in popup display the Google-only experience.
 - Customer password and phone sign-in endpoints now reject attempts; the admin login endpoint remains separate.
 - The database migration creates a customer profile for new Supabase Auth users. The callback denies admin-role accounts from customer OAuth.
-- Production is still on commit `e2859d1` until this working tree is committed and pushed to `main`.
-- A local production build passed. Google OAuth has not yet been verified through a full live Google account round trip.
+- Production commit `d9d3030` is READY on Vercel and the `www.foreverejewellery.in` alias points to it.
+- `npm run build` passed and `npm run lint` finished with zero errors (six pre-existing warnings in unrelated files).
+- Vercel's production environment has `NEXT_PUBLIC_SITE_URL=https://www.foreverejewellery.in` and the expected Supabase project URL. Secret values were not inspected.
+- Google OAuth has not yet been verified through a full live Google account round trip. Supabase's allowed redirect URL configuration was not independently inspected.
 
 ## Files involved
 - `src/app/api/auth/google/route.ts`
@@ -32,16 +34,16 @@ Customers should sign in or create an account with Google only. Keep the separat
 - Replaced customer email/password forms in both auth pages and the storefront popup with the Google-only option.
 - Disabled direct customer password and phone sign-in API calls while preserving `/api/auth/admin-login`.
 - Confirmed the profile trigger sets new Auth users to the customer role by default; the existing callback blocks admin accounts.
-- `npm run build` passed, including TypeScript and static page generation.
+- `npm run build` passed, including TypeScript and static page generation; lint found no errors.
+- Pushed commit `d9d3030` to `main`; Vercel reports deployment `dpl_GpCUQz1rhUEB9Zzddq5bkA3dVPTg` READY and assigns it to `www.foreverejewellery.in`.
 
 ## What failed and why
 - The previous Google endpoint was a placeholder that always returned HTTP 503, so it could never start OAuth.
 - Earlier Google sign-in attempts showed `redirect_uri_mismatch`. The screenshots showed a Supabase callback URI entered in Google Cloud, but the currently configured Supabase provider/client pairing and a successful round trip have not been independently confirmed. Do not mark OAuth end-to-end as verified yet.
 - The first local build attempt hit Windows `EPERM` creating `.next`; rerunning with workspace write access succeeded.
-- A local HTTP smoke check could not connect to the local server because loopback socket access was denied by the environment. This is an environment limitation, not an observed application response.
+- A local HTTP smoke check could not connect because loopback socket access was denied by the environment. Browser control was also unavailable in this chat, so the live Google account round trip remains unverified. These are environment limitations, not observed application failures.
 
 ## What to do next
-1. Commit these auth changes and push the commit to the Vercel production branch `main`.
-2. Wait for Vercel to report the resulting production deployment as `READY` and confirm the production domain points to it.
-3. Open the production login page and run a Google sign-in through account selection and the site callback. Confirm new-user creation/profile setup and existing-user login; confirm admin accounts remain denied from the customer path.
-4. If Google still shows `redirect_uri_mismatch`, ensure the exact OAuth client ID saved in Supabase has `https://bdpbpjukqxbyplmypfbi.supabase.co/auth/v1/callback` as an authorized redirect URI in Google Cloud. Ensure the Supabase redirect allowlist contains `https://www.foreverejewellery.in/auth/callback`.
+1. Open `https://www.foreverejewellery.in/login` and run a Google sign-in through account selection and the site callback. Confirm new-user profile creation and existing-user login; confirm admin accounts remain denied from customer auth.
+2. In Supabase Auth → URL Configuration, confirm the Site URL is `https://www.foreverejewellery.in` and the redirect allowlist includes `https://www.foreverejewellery.in/auth/callback` (or the site's accepted wildcard).
+3. If Google shows `redirect_uri_mismatch`, ensure the exact OAuth client ID saved in Supabase has `https://bdpbpjukqxbyplmypfbi.supabase.co/auth/v1/callback` as an authorized redirect URI in Google Cloud. The same Google client ID must be used by the Supabase Google provider.
