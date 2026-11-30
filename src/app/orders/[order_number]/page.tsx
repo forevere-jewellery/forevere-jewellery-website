@@ -1,12 +1,12 @@
-import { redirect, notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { SiteFrame } from "@/components/site-frame";
-import { createClient } from "@/lib/supabase/server";
+import { requireGoogleUser } from "@/lib/supabase/require-google-user";
 export const dynamic = "force-dynamic";
 export default async function OrderConfirmation({ params, searchParams }: { params: Promise<{ order_number: string }>; searchParams: Promise<{ payment?: string }> }) {
   const [{ order_number }, query] = await Promise.all([params, searchParams]);
-  const supabase = await createClient(); if (!supabase) notFound();
-  const { data: { user } } = await supabase.auth.getUser(); if (!user) redirect("/login");
+  const returnTo = `/orders/${encodeURIComponent(order_number)}`;
+  const { supabase } = await requireGoogleUser(returnTo);
   const { data: order } = await supabase.from("orders").select("id,order_number,status,subtotal,discount_amount,total,payment_method,payment_status,created_at,shipping_address_snapshot,order_items(product_name_snapshot,price_snapshot,quantity)").eq("order_number", order_number).maybeSingle();
   if (!order) notFound();
   const address = order.shipping_address_snapshot as Record<string, string>;

@@ -2,16 +2,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/security";
-import { createClient } from "@/lib/supabase/server";
+import { requireApiGoogleUser } from "@/lib/supabase/require-google-user";
 import { processMockPayment } from "@/lib/payments/adapter";
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ message: "Request could not be completed." }, { status: 403 });
   const parsed = z.object({ addressId: z.string().uuid(), idempotencyKey: z.string().uuid(), couponCode: z.string().trim().max(40).nullable().optional(), paymentMethod: z.string().trim().min(2).max(60) }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "Check your delivery and payment details." }, { status: 400 });
-  const supabase = await createClient(); if (!supabase) return NextResponse.json({ message: "Checkout is not configured yet." }, { status: 503 });
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ message: "Sign in to place your order." }, { status: 401 });
+  const ctx = await requireApiGoogleUser(); if ("error" in ctx) return ctx.error;
+  const { supabase, user } = ctx;
   if (!await consumeRateLimit(request, "checkout", user.id, 5, 60, 60)) return NextResponse.json({ message: "Please wait a moment before placing another order." }, { status: 429 });
   const isCod = parsed.data.paymentMethod === "Cash on Delivery";
   const mockPaymentsEnabled = process.env.NODE_ENV !== "production" && process.env.PAYMENT_PROVIDER === "mock";

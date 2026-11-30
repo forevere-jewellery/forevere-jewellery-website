@@ -1,22 +1,7 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
-import { authRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
-import { emailSchema, isSameOriginRequest } from "@/lib/security";
-import { publicSiteOrigin } from "@/lib/public-site-url";
+import { isSameOriginRequest } from "@/lib/security";
 
-const generic = "If an account matches that address, a reset link will arrive shortly.";
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ message: "Request could not be completed." }, { status: 403 });
-  const parsed = z.object({ email: emailSchema, adminRecovery: z.boolean().optional() }).safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ message: generic });
-  const rateLimit = authRateLimitResponse(await checkRateLimit(request, "password-reset", parsed.data.email, 4, 900, 300), "Too many attempts. Please wait before trying again.");
-  if (rateLimit) return rateLimit;
-  const supabase = await createClient();
-  if (!supabase) return NextResponse.json({ message: "Account service is not configured yet." }, { status: 503 });
-  const callback = new URL("/auth/confirm", publicSiteOrigin(request));
-  callback.searchParams.set("next", "/reset-password");
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, { redirectTo: callback.toString() });
-  if (error) return NextResponse.json({ message: "We couldn’t send the reset link just now. Please try again later." }, { status: 502 });
-  return NextResponse.json({ message: generic });
+  return NextResponse.json({ message: "Password recovery is disabled because accounts use Google sign-in." }, { status: 410, headers: { "Cache-Control": "no-store" } });
 }

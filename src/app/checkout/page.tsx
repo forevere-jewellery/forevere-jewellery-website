@@ -1,14 +1,10 @@
-import { redirect } from "next/navigation";
 import { CheckoutForm } from "@/components/checkout-form";
 import { SiteFrame } from "@/components/site-frame";
-import { createClient } from "@/lib/supabase/server";
+import { requireGoogleUser } from "@/lib/supabase/require-google-user";
 import type { Address, PaymentMethod, Product } from "@/types/database";
 export const dynamic = "force-dynamic";
 export default async function CheckoutPage() {
-  const supabase = await createClient();
-  if (!supabase) return <main className="catalog-page"><h1>Checkout is getting ready.</h1><p>Connect Supabase to continue.</p></main>;
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=%2Fcheckout");
+  const { supabase, user } = await requireGoogleUser("/checkout");
   const [addressResult, cartResult, methodResult] = await Promise.all([
     supabase.from("addresses").select("*").eq("user_id", user.id).order("is_default", { ascending: false }),
     supabase.from("carts").select("id").eq("user_id", user.id).maybeSingle(),

@@ -41,8 +41,8 @@ export function ProfileSettings({ email, fullName, phone, phoneVerified, points 
     <section className="profile-card"><div className="profile-card-heading"><div><p className="eyebrow">YOUR DETAILS</p><h2>Profile information</h2></div><div className="profile-card-actions"><Link className="text-link" href="/profile/orders">Order history →</Link><SignOutButton className="button button-outline profile-logout" /></div></div>
       <form className="profile-edit-form" onSubmit={saveProfile}>
         <label>Full name<input value={name} onChange={(event) => setName(event.target.value)} required minLength={2} maxLength={120} autoComplete="name" /></label>
-        <label>Email address<input value={email} readOnly aria-describedby="email-readonly-note" /><small id="email-readonly-note">Email changes require a verification step.</small></label>
-        <label>Phone number<input value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="+91…" autoComplete="tel" /><small>{phoneVerified ? "Verified number" : "Not verified. Use the phone OTP option to verify it."}</small></label>
+        <label>Email address<input value={email} readOnly aria-describedby="email-readonly-note" /><small id="email-readonly-note">Your email is managed by your Google account.</small></label>
+        <label>Phone number<input value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="+91…" autoComplete="tel" /><small>{phoneVerified ? "Verified number" : "For delivery contact only; phone sign-in and OTP verification are unavailable."}</small></label>
         <div className="profile-edit-actions"><button className="button button-dark" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button><span>{points} loyalty points</span></div>
         {profileMessage && <p className="auth-message" role="status">{profileMessage}</p>}
       </form>

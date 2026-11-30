@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { CatalogGrid } from "@/components/catalog-grid";
 import { SiteFrame } from "@/components/site-frame";
 import { createClient } from "@/lib/supabase/server";
+import { hasVerifiedGoogleIdentity } from "@/lib/supabase/require-google-user";
 import type { Product } from "@/types/database";
 import { demoCategories, demoProducts } from "@/lib/mock-catalogue";
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -33,8 +34,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
     const demoCategory = demoCategories.find((item) => item.slug === slug);
     if (demoCategory) {
       const fallback = demoProducts.filter((product) => product.kind === demoCategory.name).map((product, index) => ({ ...product, category_id: demoCategory.id, video_url: null, created_at: `2026-01-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`, updated_at: "2026-01-01T00:00:00.000Z", categories: { name: demoCategory.name } }));
-      return <SiteFrame signedIn={Boolean(auth.user)}><div className="demo-notice" role="note">SAMPLE CATALOGUE · Demo pieces for preview; connect Supabase to manage live products.</div><CatalogGrid title={demoCategory.name} description="A little preview of the pieces in this collection." products={fallback as unknown as Product[]} /></SiteFrame>;
+      return <SiteFrame signedIn={hasVerifiedGoogleIdentity(auth.user)}><div className="demo-notice" role="note">SAMPLE CATALOGUE · Demo pieces for preview; connect Supabase to manage live products.</div><CatalogGrid title={demoCategory.name} description="A little preview of the pieces in this collection." products={fallback as unknown as Product[]} /></SiteFrame>;
     }
   }
-  return <SiteFrame signedIn={Boolean(auth.user)}><CatalogGrid title={category.name} description={category.description} products={categoryProducts as unknown as Product[]} /></SiteFrame>;
+  return <SiteFrame signedIn={hasVerifiedGoogleIdentity(auth.user)}><CatalogGrid title={category.name} description={category.description} products={categoryProducts as unknown as Product[]} /></SiteFrame>;
 }

@@ -1,5 +1,6 @@
 import { Storefront } from "@/components/storefront";
 import { createClient } from "@/lib/supabase/server";
+import { hasVerifiedGoogleIdentity } from "@/lib/supabase/require-google-user";
 import type { StoreCategory, StoreProduct } from "@/components/storefront";
 import { demoCategories, demoProducts } from "@/lib/mock-catalogue";
 
@@ -16,7 +17,7 @@ export default async function Home() {
   ]) : [{ data: [], error: null }, { data: [], error: null }, { data: null, error: null }, { data: { user: null }, error: null }];
 
   if (process.env.NODE_ENV === "development" && (!productResult.data?.length || !categoryResult.data?.length)) {
-    return <Storefront products={demoProducts} categories={demoCategories} signedIn={Boolean(userResult.data?.user)} demoMode />;
+    return <Storefront products={demoProducts} categories={demoCategories} signedIn={hasVerifiedGoogleIdentity(userResult.data?.user ?? null)} demoMode />;
   }
 
   const rows = (productResult.data ?? []) as unknown as Array<Omit<StoreProduct, "kind"> & { categories: { name: string } | { name: string }[] | null }>;
@@ -25,5 +26,5 @@ export default async function Home() {
     kind: Array.isArray(product.categories) ? product.categories[0]?.name ?? "Jewellery" : product.categories?.name ?? "Jewellery",
     images: product.images ?? [],
   }));
-  return <Storefront products={products} categories={(categoryResult.data ?? []) as StoreCategory[]} heroImage={contentResult.data?.hero_image} heroHeadline={contentResult.data?.hero_headline} heroSubheadline={contentResult.data?.hero_subheadline} aboutText={contentResult.data?.about_us_text} signedIn={Boolean(userResult.data?.user)} demoMode={false} />;
+  return <Storefront products={products} categories={(categoryResult.data ?? []) as StoreCategory[]} heroImage={contentResult.data?.hero_image} heroHeadline={contentResult.data?.hero_headline} heroSubheadline={contentResult.data?.hero_subheadline} aboutText={contentResult.data?.about_us_text} signedIn={hasVerifiedGoogleIdentity(userResult.data?.user ?? null)} demoMode={false} />;
 }

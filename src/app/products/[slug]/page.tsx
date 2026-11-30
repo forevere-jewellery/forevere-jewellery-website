@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { ProductDetail } from "@/components/product-detail";
 import { SiteFrame } from "@/components/site-frame";
 import { createClient } from "@/lib/supabase/server";
+import { hasVerifiedGoogleIdentity } from "@/lib/supabase/require-google-user";
 import type { Product, Review } from "@/types/database";
 import { findDemoProduct } from "@/lib/mock-catalogue";
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -22,6 +23,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   }
   if (!product) notFound();
   const { data: reviews } = await supabase.from("reviews").select("id,product_id,user_id,rating,comment,created_at").eq("product_id", product.id).order("created_at", { ascending: false });
-  return <SiteFrame signedIn={Boolean(authData.user)}><ProductDetail product={product as unknown as Product & { categories: { name: string; slug: string } | null }} reviews={(reviews ?? []) as Review[]} signedIn={Boolean(authData.user)} currentUserId={authData.user?.id} /></SiteFrame>;
+  const googleUser = hasVerifiedGoogleIdentity(authData.user) ? authData.user : null;
+  const signedIn = Boolean(googleUser);
+  return <SiteFrame signedIn={signedIn}><ProductDetail product={product as unknown as Product & { categories: { name: string; slug: string } | null }} reviews={(reviews ?? []) as Review[]} signedIn={signedIn} currentUserId={googleUser?.id} /></SiteFrame>;
 }
 

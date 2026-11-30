@@ -24,7 +24,12 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  const metadata = user?.app_metadata as { provider?: unknown; providers?: unknown } | undefined;
+  const providers = Array.isArray(metadata?.providers) ? metadata.providers : [];
+  if (user && (!user.email_confirmed_at || !(metadata?.provider === "google" || providers.includes("google")))) {
+    await supabase.auth.signOut();
+  }
   response.headers.set("Cache-Control", "private, no-store, max-age=0");
   response.headers.set("Pragma", "no-cache");
   response.headers.set("Expires", "0");

@@ -28,6 +28,7 @@ export type PointsSettings = { id: boolean; points_per_currency_unit: number; po
 export type PointsLedgerEntry = { id: string; user_id: string; points: number; reason: string; order_id: string | null; created_at: string };
 export type RedeemableCoupon = { id: string; points_cost: number; coupon_id: string };
 export type Review = { id: string; product_id: string; user_id: string; rating: number; comment: string; created_at: string };
+export type WishlistItem = { user_id: string; product_id: string; created_at: string };
 export type AdminAuditLog = { id: string; admin_id: string | null; action: string; table_name: string; record_id: string | null; details: Record<string, unknown>; created_at: string };
 export type HomepageContent = { singleton: boolean; hero_image: string | null; hero_headline: string; hero_subheadline: string; about_us_text: string; updated_at: string };
 export type PaymentMethod = { id: string; name: string; enabled: boolean; icon: string | null };

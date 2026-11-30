@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
 import { isSameOriginRequest } from "@/lib/security";
+import { requireApiGoogleUser } from "@/lib/supabase/require-google-user";
 
 const schema = z.object({ rating: z.number().int().min(1).max(5), liked: z.string().trim().max(1000).default(""), improve: z.string().trim().max(1000).default(""), recommend: z.enum(["yes", "no"]) });
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -10,10 +10,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!z.string().uuid().safeParse(id).success) return NextResponse.json({ message: "This product could not be found." }, { status: 404 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || (!parsed.data.liked && !parsed.data.improve)) return NextResponse.json({ message: "Add a comment about the piece before submitting." }, { status: 400 });
-  const supabase = await createClient();
-  if (!supabase) return NextResponse.json({ message: "Reviews are unavailable right now." }, { status: 503 });
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ message: "Sign in to review this piece." }, { status: 401 });
+  const ctx = await requireApiGoogleUser(); if ("error" in ctx) return ctx.error;
+  const { supabase, user } = ctx;
   const { data: purchase, error: purchaseError } = await supabase.from("order_items").select("id,orders!inner(user_id)").eq("product_id", id).eq("orders.user_id", user.id).limit(1).maybeSingle();
   if (purchaseError || !purchase) return NextResponse.json({ message: "Reviews are available after you have purchased this piece." }, { status: 403 });
   const comment = [`What I liked: ${parsed.data.liked || "No comment"}`, `What could be better: ${parsed.data.improve || "No comment"}`, `Would recommend: ${parsed.data.recommend === "yes" ? "Yes" : "Not yet"}`].join("\n");

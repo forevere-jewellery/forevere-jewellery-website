@@ -1,13 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { consumeRateLimit } from "@/lib/rate-limit";
-import { createClient } from "@/lib/supabase/server";
+import { requireApiGoogleUser } from "@/lib/supabase/require-google-user";
 
 export async function GET(request: NextRequest) {
-  const supabase = await createClient();
-  if (!supabase) return NextResponse.json({ message: "Checkout is not configured yet." }, { status: 503 });
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ message: "Sign in to continue." }, { status: 401 });
+  const ctx = await requireApiGoogleUser();
+  if ("error" in ctx) return ctx.error;
+  const { supabase, user } = ctx;
   if (!await consumeRateLimit(request, "checkout-quote", user.id, 30, 60, 60)) return NextResponse.json({ message: "Please slow down and try again shortly." }, { status: 429 });
   const [{ data: cart }, { data: tiers }] = await Promise.all([
     supabase.from("carts").select("id").eq("user_id", user.id).maybeSingle(),

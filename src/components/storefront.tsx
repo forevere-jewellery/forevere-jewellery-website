@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowRight, Heart, Menu, Search, ShoppingBag, Sparkles, X } from "lucide-react";
 import { AuthPopup } from "@/components/auth-popup";
 import { CartDrawer } from "@/components/cart-drawer";
+import { SignOutButton } from "@/components/sign-out-button";
 
 export type StoreProduct = { id: string; slug: string; name: string; description: string; kind: string; price: number; discount_percent: number; stock_quantity: number; images: string[]; is_featured: boolean };
 export type StoreCategory = { id: string; slug: string; name: string; image_url: string | null; sort_order: number };
@@ -23,6 +24,7 @@ export function Storefront({ products, categories, heroImage, heroHeadline, hero
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All pieces");
   const [bagCount, setBagCount] = useState(0);
+  const [wishlistIds, setWishlistIds] = useState<Set<string>>(() => new Set());
   const [notice, setNotice] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -31,6 +33,9 @@ export function Storefront({ products, categories, heroImage, heroHeadline, hero
   useEffect(() => {
     if (!signedIn) return;
     fetch("/api/cart").then((response) => response.ok ? response.json() : null).then((data) => { if (data) setBagCount(data.count ?? 0); }).catch(() => undefined);
+    fetch("/api/wishlist").then((response) => response.ok ? response.json() : null).then((data) => {
+      if (data?.items) setWishlistIds(new Set(data.items.map((item: { product_id: string }) => item.product_id)));
+    }).catch(() => undefined);
   }, [signedIn]);
 
   const categoryNames = useMemo(() => ["All pieces", ...categories.map((category) => category.name)], [categories]);
@@ -46,6 +51,29 @@ export function Storefront({ products, categories, heroImage, heroHeadline, hero
     const data = await response.json();
     if (!response.ok) { setNotice(data.message ?? "That piece could not be added right now."); window.setTimeout(() => setNotice(""), 2600); return; }
     setBagCount(data.count ?? 0); setCartOpen(true);
+  }
+
+  async function toggleWishlist(productId: string) {
+    if (!signedIn) { setAuthOpen(true); return; }
+    const wasSaved = wishlistIds.has(productId);
+    const response = await fetch("/api/wishlist", {
+      method: wasSaved ? "DELETE" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productId }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status === 401) setAuthOpen(true);
+      setNotice(data.message ?? "Your saved pieces could not be updated.");
+    } else {
+      setWishlistIds((current) => {
+        const updated = new Set(current);
+        if (wasSaved) updated.delete(productId); else updated.add(productId);
+        return updated;
+      });
+      setNotice(wasSaved ? "Removed from your saved pieces." : "Saved to your wishlist.");
+    }
+    window.setTimeout(() => setNotice(""), 2600);
   }
 
   return (
@@ -65,7 +93,7 @@ export function Storefront({ products, categories, heroImage, heroHeadline, hero
             <Search size={17} strokeWidth={1.5} />
             <input aria-label="Search jewellery" placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} />
           </form>
-          {signedIn ? <Link className="account-link" href="/profile">My account</Link> : <button className="account-link" onClick={() => setAuthOpen(true)}>Sign in</button>}
+          {signedIn ? <><Link className="account-link" href="/wishlist">Saved</Link><Link className="account-link" href="/profile">My account</Link><SignOutButton className="account-link signout-link" /></> : <button className="account-link" onClick={() => setAuthOpen(true)}>Sign in</button>}
           <button className="bag-button" onClick={() => signedIn ? setCartOpen(true) : setAuthOpen(true)} aria-label={`Shopping bag, ${bagCount} items`}><ShoppingBag size={19} strokeWidth={1.5} /><span>Bag ({bagCount})</span></button>
         </div>
       </header>
@@ -113,7 +141,7 @@ export function Storefront({ products, categories, heroImage, heroHeadline, hero
                 <Link href={`/products/${product.slug}`} className="product-image" style={{ backgroundImage: `url('${product.images?.[0] || photoFor(product.kind)}')` }} aria-label={`View ${product.name}`}>
                   {product.is_featured && <span className="product-tag">FOREVERE FAVOURITE</span>}
                 </Link>
-                <button className="wishlist-button" aria-label={`Save ${product.name}`} onClick={() => { setNotice("Saved to your wishlist"); window.setTimeout(() => setNotice(""), 2600); }}><Heart size={18} strokeWidth={1.5} /></button>
+                <button className={`wishlist-button${wishlistIds.has(product.id) ? " is-saved" : ""}`} aria-label={`${wishlistIds.has(product.id) ? "Remove" : "Save"} ${product.name} ${wishlistIds.has(product.id) ? "from" : "to"} your wishlist`} aria-pressed={wishlistIds.has(product.id)} onClick={() => void toggleWishlist(product.id)}><Heart size={18} strokeWidth={1.5} fill={wishlistIds.has(product.id) ? "currentColor" : "none"} /></button>
                 <button className="quick-add" onClick={() => void addToBag(product.id)}>Add to bag <span aria-hidden="true">+</span></button>
               </div>
               <div className="product-info"><div className="product-copy"><p className="product-kind">{product.kind}</p><h3><Link href={`/products/${product.slug}`}>{product.name}</Link></h3></div><div className="product-price"><strong>{money(product.price * (1 - product.discount_percent / 100))}</strong>{product.discount_percent > 0 && <del>{money(product.price)}</del>}</div></div>
