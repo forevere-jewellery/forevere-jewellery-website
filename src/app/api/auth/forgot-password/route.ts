@@ -11,8 +11,7 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ message: "Request could not be completed." }, { status: 403 });
   const parsed = z.object({ email: emailSchema, adminRecovery: z.boolean().optional() }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: generic });
-  const isConfiguredAdminRecovery = parsed.data.adminRecovery === true
-    && parsed.data.email === process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const isConfiguredAdminRecovery = parsed.data.email === process.env.ADMIN_EMAIL?.trim().toLowerCase();
   if (!isConfiguredAdminRecovery) {
     const emailUnavailable = authEmailUnavailableResponse();
     if (emailUnavailable) return emailUnavailable;
