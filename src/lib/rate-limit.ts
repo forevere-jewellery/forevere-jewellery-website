@@ -60,10 +60,8 @@ export function rateLimitResponse(decision: RateLimitDecision, message: string) 
   );
 }
 
-/** Supabase Auth still enforces its own limits when this optional app-level store is unavailable. */
-export function authRateLimitResponse(decision: RateLimitDecision, message: string) {
-  if (decision.kind === "unavailable") return null;
-  return rateLimitResponse(decision, message);
+export async function enforceRateLimit(request: Request, scope: string, identity: string, limit: number, windowSeconds: number, lockSeconds: number, message: string) {
+  return rateLimitResponse(await checkRateLimit(request, scope, identity, limit, windowSeconds, lockSeconds), message);
 }
 
 export async function clearRateLimit(request: Request, scope: string, identity: string) {
@@ -76,9 +74,4 @@ export async function clearRateLimit(request: Request, scope: string, identity: 
   } catch {
     return false;
   }
-}
-
-/** Used by non-auth endpoints, which stay fail-closed if their rate-limit store is unavailable. */
-export async function consumeRateLimit(request: Request, scope: string, identity: string, limit: number, windowSeconds: number, lockSeconds: number) {
-  return (await checkRateLimit(request, scope, identity, limit, windowSeconds, lockSeconds)).kind === "allowed";
 }

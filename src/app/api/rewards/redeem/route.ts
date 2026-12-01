@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { consumeRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/security";
 import { requireApiGoogleUser } from "@/lib/supabase/require-google-user";
 export async function POST(request: Request) {
@@ -9,7 +9,8 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ message: "Choose a valid reward." }, { status: 400 });
   const ctx = await requireApiGoogleUser(); if ("error" in ctx) return ctx.error;
   const { supabase, user } = ctx;
-  if (!await consumeRateLimit(request, "points-redemption", user.id, 5, 900, 900)) return NextResponse.json({ message: "Please wait before redeeming another reward." }, { status: 429 });
+  const rateLimit = await enforceRateLimit(request, "points-redemption", user.id, 5, 900, 900, "Please wait before redeeming another reward.");
+  if (rateLimit) return rateLimit;
   const { data, error } = await supabase.rpc("redeem_points_coupon", { p_redeemable_id: parsed.data.redeemableId });
   if (error || !data) return NextResponse.json({ message: "You may not have enough points for this reward, or it is no longer available." }, { status: 400 });
   return NextResponse.json({ code: data });

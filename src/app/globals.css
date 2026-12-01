@@ -80,3 +80,25 @@ a{color:inherit;text-decoration:none}button,input{font:inherit}button{color:inhe
 .wishlist-button.is-saved{color:#987342}
 .wishlist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:24px;margin-top:30px}.wishlist-card{background:#fffdf8;border:1px solid #e7e2d9}.wishlist-card-image{display:block;aspect-ratio:4/4.6;background:#eee9df center/cover no-repeat}.wishlist-card-details{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:16px}.wishlist-card-details h2{margin:0 0 6px;font:400 19px var(--font-editorial)}.wishlist-card-details p{margin:0;font-size:12px;color:#716a60}.wishlist-card-details button{display:grid;place-items:center;width:30px;height:30px;border:1px solid #e7e2d9;background:transparent;color:#6d6559;cursor:pointer}.wishlist-empty{display:grid;justify-items:center;gap:12px;margin:42px 0;padding:50px 20px;background:#fffdf8;border:1px solid #e7e2d9;text-align:center;color:#8b744e}.wishlist-empty h2{margin:0;font:400 26px var(--font-editorial);color:#27251f}.wishlist-empty p{margin:0 0 8px;color:#716a60;font-size:12px}.wishlist-empty .button{min-height:44px}
 @media(max-width:600px){.wishlist-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wishlist-card-details{padding:12px}.wishlist-card-details h2{font-size:16px}}
+
+@media(max-width:760px){
+  .site-header{height:70px;padding:0 4%;grid-template-columns:40px minmax(0,1fr) auto;gap:clamp(8px,2vw,16px)}
+  .mobile-menu{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px}
+  .main-nav{display:none;position:absolute;top:100%;left:0;right:0;padding:20px 6%;background:var(--paper);border-bottom:1px solid var(--line);box-shadow:0 12px 20px #211b1114;flex-direction:column;align-items:flex-start;gap:18px;z-index:6}
+  .main-nav.is-open{display:flex}
+  .main-nav a{font-size:12px}
+  .wordmark{justify-self:center}
+  .header-actions{min-width:0;gap:clamp(7px,1.7vw,13px)}
+  .header-search{width:clamp(74px,13vw,100px);flex-shrink:1}
+}
+@media(max-width:600px){
+  .announcement{height:auto;min-height:29px;padding:6px 10px;line-height:1.35;font-size:7px;letter-spacing:.04em}
+  .site-header{height:65px;padding:0 4%;grid-template-columns:36px minmax(0,1fr) auto;gap:6px}
+  .mobile-menu{width:32px;height:32px}
+  .header-actions{gap:clamp(6px,2vw,10px)}
+  .header-search{display:none}
+  .account-link{font-size:clamp(8px,2.5vw,9px)}
+  .bag-button{font-size:0}
+  .bag-button svg{width:19px}
+  .bag-button span{font-size:9px}
+}

@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { consumeRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { requireApiGoogleUser } from "@/lib/supabase/require-google-user";
 
 export async function GET(request: NextRequest) {
   const ctx = await requireApiGoogleUser();
   if ("error" in ctx) return ctx.error;
   const { supabase, user } = ctx;
-  if (!await consumeRateLimit(request, "checkout-quote", user.id, 30, 60, 60)) return NextResponse.json({ message: "Please slow down and try again shortly." }, { status: 429 });
+  const rateLimit = await enforceRateLimit(request, "checkout-quote", user.id, 30, 60, 60, "Please slow down and try again shortly.");
+  if (rateLimit) return rateLimit;
   const [{ data: cart }, { data: tiers }] = await Promise.all([
     supabase.from("carts").select("id").eq("user_id", user.id).maybeSingle(),
     supabase.from("spend_discount_tiers").select("min_spend,discount_percent").order("min_spend"),
@@ -32,6 +33,6 @@ export async function GET(request: NextRequest) {
     } catch { couponMessage = "Coupon checking is temporarily unavailable."; }
   }
   const discount = Math.min(subtotal, spendDiscount + couponDiscount);
-  const shippingAmount = subtotal < 2500 ? 100 : 0;
+  const shippingAmount = subtotal < 499 ? 100 : 0;
   return NextResponse.json({ subtotal, spendDiscount, couponDiscount, shippingAmount, total: Math.max(0, subtotal - discount) + shippingAmount, couponMessage, couponCode: couponDiscount ? couponCode : null });
 }

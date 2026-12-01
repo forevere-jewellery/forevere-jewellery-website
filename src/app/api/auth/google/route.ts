@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginRequest, safeNextPath } from "@/lib/security";
-import { authRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { hasVerifiedGoogleIdentity, isStoreAdmin } from "@/lib/supabase/require-google-user";
 
 const schema = z.object({
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
   const nonce = request.cookies.get("fj_google_nonce")?.value;
   if (!nonce) return NextResponse.json({ message: "This sign-in attempt expired. Please try again." }, { status: 401 });
 
-  const rateLimit = authRateLimitResponse(await checkRateLimit(request, "google-id-token", "sign-in", 10, 900, 120), "Too many attempts. Please wait before trying again.");
+  const rateLimit = await enforceRateLimit(request, "google-id-token", "sign-in", 10, 900, 120, "Too many attempts. Please wait before trying again.");
   if (rateLimit) return rateLimit;
   const supabase = await createClient();
   if (!supabase) return NextResponse.json({ message: "Account service is not configured yet." }, { status: 503 });

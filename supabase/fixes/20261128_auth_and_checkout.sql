@@ -76,7 +76,7 @@ begin
   end if;
   v_discount := least(v_subtotal, v_discount);
   v_total := v_subtotal - v_discount;
-  if v_subtotal < 2500 then v_total := v_total + 100; end if;
+  if v_subtotal < 499 then v_total := v_total + 100; end if;
   v_order_number := 'FJ-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10));
   insert into public.orders(order_number, idempotency_key, user_id, subtotal, discount_amount, coupon_code,
     shipping_address_id, shipping_address_snapshot, payment_method, total)

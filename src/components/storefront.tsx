@@ -78,11 +78,11 @@ export function Storefront({ products, categories, heroImage, heroHeadline, hero
 
   return (
     <>
-      <div className="announcement">A little something lovely: complimentary shipping on orders over ₹2,500 <span>✳</span></div>
+      <div className="announcement">A little something lovely: complimentary gift on orders over ₹1,500 <span>✳</span></div>
       {demoMode && <div className="demo-notice" role="status">SAMPLE CATALOGUE · Demo pieces for preview; connect Supabase to manage live products.</div>}
       <header className="site-header">
-        <button className="icon-button mobile-menu" aria-label={menuOpen ? "Close menu" : "Open menu"} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
-        <nav className={`main-nav ${menuOpen ? "is-open" : ""}`} aria-label="Main navigation">
+        <button className="icon-button mobile-menu" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} aria-controls="store-navigation" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X /> : <Menu />}</button>
+        <nav id="store-navigation" className={`main-nav ${menuOpen ? "is-open" : ""}`} aria-label="Main navigation">
           <a href="#collections" onClick={() => setMenuOpen(false)}>Shop all</a>
           <a href="#new-arrivals" onClick={() => setMenuOpen(false)}>New in</a>
           <a href="#story" onClick={() => setMenuOpen(false)}>Our story</a>
@@ -155,7 +155,7 @@ export function Storefront({ products, categories, heroImage, heroHeadline, hero
           <div className="story-copy"><p className="eyebrow">A LITTLE ABOUT US</p><h2>Jewellery for the <em>feeling of forever.</em></h2><p>{aboutText || "Some things are too lovely to save for later. We make considered, feel-good pieces that turn the everyday into something worth remembering."}</p><a href="/about" className="text-link">Our story, in a nutshell <ArrowRight size={15} /></a><span className="story-star">✳</span></div>
         </section>
 
-        <section className="promise-strip"><div><span>✳</span><p>Thoughtfully made</p></div><div><span>♡</span><p>Made for gifting</p></div><div><span>↺</span><p>3-day returns</p></div><div><span>✧</span><p>Shipping on us over ₹2,500</p></div></section>
+        <section className="promise-strip"><div><span>✳</span><p>Thoughtfully made</p></div><div><span>♡</span><p>Made for gifting</p></div><div><span>↺</span><p>3-day returns</p></div><div><span>✧</span><p>Free shipping from ₹499</p></div></section>
       </main>
 
       <footer className="site-footer">

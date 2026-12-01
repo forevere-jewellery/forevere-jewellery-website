@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { consumeRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/security";
 import { requireApiGoogleUser } from "@/lib/supabase/require-google-user";
 import { processMockPayment } from "@/lib/payments/adapter";
@@ -11,7 +11,8 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ message: "Check your delivery and payment details." }, { status: 400 });
   const ctx = await requireApiGoogleUser(); if ("error" in ctx) return ctx.error;
   const { supabase, user } = ctx;
-  if (!await consumeRateLimit(request, "checkout", user.id, 5, 60, 60)) return NextResponse.json({ message: "Please wait a moment before placing another order." }, { status: 429 });
+  const rateLimit = await enforceRateLimit(request, "checkout", user.id, 5, 60, 60, "Please wait a moment before placing another order.");
+  if (rateLimit) return rateLimit;
   const isCod = parsed.data.paymentMethod === "Cash on Delivery";
   const mockPaymentsEnabled = process.env.NODE_ENV !== "production" && process.env.PAYMENT_PROVIDER === "mock";
   if (!isCod && !mockPaymentsEnabled) return NextResponse.json({ message: "Online payment is not available yet. Choose Cash on Delivery or try again later." }, { status: 503 });
