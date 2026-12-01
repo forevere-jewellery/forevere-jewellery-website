@@ -31,15 +31,21 @@ export async function POST(request: NextRequest) {
     response.cookies.set("fj_google_nonce", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/api/auth/google", maxAge: 0 });
     return response;
   }
-  if (parsed.data.admin && !isStoreAdmin(data.user)) {
+  const isAdminUser = isStoreAdmin(data.user);
+  if (parsed.data.admin && !isAdminUser) {
     await supabase.auth.signOut();
     const response = NextResponse.json({ message: "This Google account is not authorized for store administration." }, { status: 403, headers: { "Cache-Control": "no-store" } });
     response.cookies.set("fj_google_nonce", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/api/auth/google", maxAge: 0 });
     return response;
   }
 
-  const fallback = parsed.data.admin ? "/admin" : "/";
-  const next = safeNextPath(parsed.data.next ?? null, fallback);
+  const fallback = parsed.data.admin || isAdminUser ? "/admin" : "/";
+  const requestedNext = safeNextPath(parsed.data.next ?? null, fallback);
+  const next = isAdminUser
+    ? "/admin"
+    : requestedNext === "/admin" || requestedNext.startsWith("/admin/")
+      ? "/"
+      : requestedNext;
   const response = NextResponse.json({ next }, { headers: { "Cache-Control": "no-store" } });
   response.cookies.set("fj_google_nonce", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/api/auth/google", maxAge: 0 });
   return response;

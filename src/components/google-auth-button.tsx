@@ -26,10 +26,15 @@ export function GoogleAuthButton({
 }) {
   const buttonHost = useRef<HTMLDivElement>(null);
   const initializedFor = useRef("");
+  const termsAcceptedRef = useRef(termsAccepted);
   const [scriptReady, setScriptReady] = useState(false);
   const [config, setConfig] = useState<GoogleConfig | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    termsAcceptedRef.current = termsAccepted;
+  }, [termsAccepted]);
 
   const refreshConfig = useCallback(async () => {
     try {
@@ -52,7 +57,8 @@ export function GoogleAuthButton({
   }, []);
 
   const handleCredential = useCallback(async (response: CredentialResponse) => {
-    if (!termsAccepted) {
+    const acceptedTerms = termsAcceptedRef.current;
+    if (!acceptedTerms) {
       setMessage("Please agree to the Terms and Privacy Policy to continue.");
       return;
     }
@@ -68,7 +74,7 @@ export function GoogleAuthButton({
       const result = await fetch("/api/auth/google", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ credential: response.credential, next, termsAccepted, admin: isAdmin }),
+        body: JSON.stringify({ credential: response.credential, next, termsAccepted: acceptedTerms, admin: isAdmin }),
         cache: "no-store",
       });
       const data = await result.json();
@@ -86,7 +92,7 @@ export function GoogleAuthButton({
       void refreshConfig();
       setBusy(false);
     }
-  }, [isAdmin, refreshConfig, returnToCurrentPage, termsAccepted]);
+  }, [isAdmin, refreshConfig, returnToCurrentPage]);
 
   useEffect(() => {
     const googleId = window.google?.accounts?.id;
